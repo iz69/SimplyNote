@@ -2,7 +2,7 @@
 
 services:
   api:
-    container_name: simplynote-api
+    container_name: simplynote_api
     image: ghcr.io/iz69/simplynote-api:latest
     ports:
       - "127.0.0.1:18888:8000"
@@ -11,20 +11,20 @@ services:
       TZ: ${TZ:-Asia/Tokyo}
       ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASS: ${ADMIN_PASS:-password}
-      BASE_PATH: ${API_BASE_PATH:-/simplynote-api}
+      BASE_PATH: ${API_BASE_PATH:-/simplynote_api}
     volumes:
       - ${SIMPLYNOTE_DATA_DIR:-./data}:/data
     mem_limit: 256m
 
   ui:
-    container_name: simplynote-ui
+    container_name: simplynote_ui
     image: ghcr.io/iz69/simplynote-ui:latest
     ports:
       - "127.0.0.1:15173:5173"
     restart: unless-stopped
     environment:
       UI_BASE_PATH: ${UI_BASE_PATH:-/simplynote/}
-      API_BASE_PATH: ${API_BASE_PATH:-/simplynote-api}
+      API_BASE_PATH: ${API_BASE_PATH:-/simplynote_api}
       ENABLE_API: ${ENABLE_API:-true}
       ENABLE_DRIVE: ${ENABLE_DRIVE:-true}
-    mem_limit: 256m
+    mem_limit: 128m
