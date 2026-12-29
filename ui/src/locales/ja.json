@@ -23,6 +23,8 @@
     "addTagPlaceholder": "タグを追加..."
   },
   "actions": {
+    "checkbox": "チェックボックス",
+    "bulletList": "箇条書き",
     "save": "保存",
     "saveNewNote": "新規ノート",
     "saving": "保存中...",

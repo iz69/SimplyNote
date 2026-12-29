@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { FilePlus, RefreshCcw, Clock, Trash2, Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import NoteEditor from "./NoteEditor";
 import { getDataSource, clearDataSource } from "./dataSource";
 import type { Note, Tag, Attachment } from "./dataSource";
 import { basePath } from "./utils"
@@ -260,9 +261,8 @@ export default function App() {
   // 入力保存タイマー
   const saveTimer = useRef<number | null>(null);
 
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+  const handleContentChange = (value: string) => {
 
-    const value = e.target.value;
     setContent(value);
 
     if (selected?.id) {
@@ -291,12 +291,6 @@ export default function App() {
         ? !!localStorage.getItem("drive_token")
         : !!localStorage.getItem("token");
       if (!hasAuth) return;
-
-      // 内容が変わってなければ未保存フラグだけ外す
-      if (selected && value === selected.content) {
-        setUnsavedNoteIds((prev) => prev.filter((id) => id !== selected.id));
-        return;
-      }
 
       try {
         if (selected) {
@@ -1355,17 +1349,7 @@ export default function App() {
 
 
         {/* 本文 */}
-        <div
-          className="flex-1 p-4 overflow-y-auto" >
-            <textarea
-              className="w-full h-full rounded p-2 focus:outline-none"
-              value={content}
-              onChange={handleChange}
-              disabled={!selected && !isCreating}
-              placeholder={t("notes.writePlaceholder")}
-              autoFocus
-            />
-        </div>
+        <NoteEditor value={content} onChange={handleContentChange} disabled={!selected && !isCreating} />
 
         {/* 添付ファイル（本文の下・フッターの上） */}
         <div className="px-4 py-3 border-t bg-gray-50">

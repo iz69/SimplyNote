@@ -23,6 +23,8 @@
     "addTagPlaceholder": "Add tag..."
   },
   "actions": {
+    "checkbox": "Checkbox",
+    "bulletList": "Bulleted list",
     "save": "Save",
     "saveNewNote": "New Note",
     "saving": "Saving...",

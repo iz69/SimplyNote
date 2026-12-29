@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test:lists": "node tests/listEditing.test.mjs",
     "test:runtime": "python3 -B -m unittest discover -s tests -p 'test_runtime_*.py'",
     "test:container": "node tests/containerRegression.mjs"
   },
