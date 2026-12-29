@@ -1,4 +1,5 @@
 import os, sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -11,8 +12,13 @@ def init_db(config):
     global _config
     _config = config
 
-    conn = get_connection()
-    cur = conn.cursor()
+    # 同時起動時も移行判定から再構築までを一つのトランザクションにする。
+    with closing(get_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        _initialize_schema(conn.cursor())
+
+
+def _initialize_schema(cur):
 
     cur.execute("""
     CREATE TABLE IF NOT EXISTS users (
@@ -112,19 +118,36 @@ def init_db(config):
     END;
     """)
 
+    triggers = cur.execute("""
+        SELECT sql FROM sqlite_master
+        WHERE type = 'trigger' AND name IN ('notes_ad', 'notes_au')
+    """).fetchall()
+    legacy_fts = any(
+        "delete from notes_fts" in " ".join(row["sql"].lower().split())
+        for row in triggers
+    )
+    if legacy_fts:
+        cur.execute("DROP TRIGGER IF EXISTS notes_ad")
+        cur.execute("DROP TRIGGER IF EXISTS notes_au")
+
     cur.execute("""
     CREATE TRIGGER IF NOT EXISTS notes_ad AFTER DELETE ON notes BEGIN
-        DELETE FROM notes_fts WHERE rowid = old.id;
+        INSERT INTO notes_fts(notes_fts, rowid, title, content)
+        VALUES ('delete', old.id, old.title, old.content);
     END;
     """)
 
     cur.execute("""
     CREATE TRIGGER IF NOT EXISTS notes_au AFTER UPDATE ON notes BEGIN
-        DELETE FROM notes_fts WHERE rowid = old.id;
+        INSERT INTO notes_fts(notes_fts, rowid, title, content)
+        VALUES ('delete', old.id, old.title, old.content);
         INSERT INTO notes_fts(rowid, title, content)
         VALUES (new.id, new.title, new.content);
     END;
     """)
+
+    if legacy_fts:
+        cur.execute("INSERT INTO notes_fts(notes_fts) VALUES ('rebuild')")
 
     cur.execute("""
         SELECT n.id, n.user_id, n.title, n.content, n.updated_at
@@ -149,10 +172,6 @@ def init_db(config):
             row["id"],
             row["updated_at"] or datetime.utcnow().isoformat(),
         ))
-
-    conn.commit()
-    conn.close()
-
 
 def get_connection():
 
