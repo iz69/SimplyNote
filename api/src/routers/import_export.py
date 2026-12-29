@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from fastapi.responses import StreamingResponse
 from datetime import datetime, timezone
 import os
+import re
 import io
 import zipfile
 import uuid
@@ -15,6 +16,29 @@ from ..utils import normalize_newlines, sanitize_filename, parse_important_flag
 router = APIRouter(tags=["import_export"])
 config = load_config()
 logger = logging.getLogger("simplynote")
+
+
+_EXPORT_MARKERS = {"\u2610": "- [ ]", "\u2611": "- [x]", "\u2612": "- [x]", "\u2022": "-"}
+_IMPORT_MARKERS = {"- [ ]": "\u2610", "- [x]": "\u2612", "- [X]": "\u2612", "-": "\u2022"}
+
+
+def _to_markdown(body: str) -> str:
+    return re.sub(
+        r"^([ \t\u3000]*)([\u2610\u2611\u2612][\uFE0E\uFE0F]?(?: |(?=\r?$))|\u2022 )",
+        lambda m: m[1] + _EXPORT_MARKERS[m[2][0]] + " ",
+        body,
+        flags=re.MULTILINE,
+    )
+
+
+def _from_markdown(body: str) -> str:
+    # 記号で書かれた完了行はそのまま取り込み、Markdownの完了行だけ新記号にする。
+    return re.sub(
+        r"^([ \t\u3000]*)(- \[[ xX]\](?: |(?=\r?$))|- |\u2610[\uFE0E\uFE0F](?: |(?=\r?$)))",
+        lambda m: m[1] + _IMPORT_MARKERS.get(m[2].rstrip(), m[2][0]) + " ",
+        body,
+        flags=re.MULTILINE,
+    )
 
 
 @router.post("/import")
@@ -43,7 +67,7 @@ async def import_notes(file: UploadFile = File(...), token: str = Depends(oauth2
         for info in zf.infolist():
 
             # .txt, .md
-            if not info.filename.endswith((".txt", ".md")):
+            if info.filename.startswith("attachments/") or not info.filename.lower().endswith((".txt", ".md")):
                 continue
 
             try:
@@ -78,7 +102,8 @@ async def import_notes(file: UploadFile = File(...), token: str = Depends(oauth2
 
             if "\n---\n" in text:
                 body, meta_raw = text.split("\n---\n", 1)
-                content_text = body.rstrip("\n\r")
+                # メタの手前にexportが加えた空行だけを除く。
+                content_text = body.removesuffix("\n")
 
                 for line in meta_raw.splitlines():
                     line = line.strip()
@@ -97,7 +122,7 @@ async def import_notes(file: UploadFile = File(...), token: str = Depends(oauth2
                 title += suffix
 
             # 改行コードの正規化
-            normalized_content = normalize_newlines(content_text)
+            normalized_content = _from_markdown(normalize_newlines(content_text))
 
             # ノート登録
             cur.execute(
@@ -201,7 +226,7 @@ def export_notes(token: str = Depends(oauth2_scheme)):
             tags = [row["name"] for row in cur.fetchall()]
 
             # 本文 + タグ追記
-            text = note["content"] or ""
+            text = _to_markdown(note["content"] or "")
             lines = [text]
 
             meta = []
@@ -219,7 +244,7 @@ def export_notes(token: str = Depends(oauth2_scheme)):
             text = "\n".join(lines)
 
             # 本文ファイルは note_id を含めて一意化
-            txt_name = f"{note_id}`{safe_title}.txt"
+            body_name = f"{note_id}`{safe_title}.md"
 
             # updated_at をファイル日時に設定
             updated_at = note["updated_at"]
@@ -228,12 +253,12 @@ def export_notes(token: str = Depends(oauth2_scheme)):
                 # 例: "2025-11-11T12:34:56" → datetime オブジェクトに変換
                 dt = datetime.fromisoformat(updated_at)
                 # ZipInfo で日付を指定
-                info = zipfile.ZipInfo(txt_name)
+                info = zipfile.ZipInfo(body_name)
                 info.date_time = dt.timetuple()[:6]  # (年, 月, 日, 時, 分, 秒)
                 zf.writestr(info, text)
             else:
                 # updated_at 無い場合は普通に書き込む
-                zf.writestr(txt_name, text)
+                zf.writestr(body_name, text)
 
             # 添付一覧取得
             cur.execute(
