@@ -1211,7 +1211,7 @@ export default function App() {
       </div>
 
       {/* 右カラム */}
-      <div className="flex-1 flex flex-col relative">
+      <div className="min-w-0 flex-1 flex flex-col relative">
 
         {/* ローディングオーバーレイ */}
         {isLoading && (
@@ -1231,7 +1231,7 @@ export default function App() {
 
             <input
               type="text"
-              className="font-semibold text-lg border-gray-300 focus:outline-none focus:border-blue-400 flex-grow mr-2"
+              className="min-w-0 font-semibold text-lg border-gray-300 focus:outline-none focus:border-blue-400 flex-grow mr-2"
               value={title}
               disabled={!selected && !isCreating}
               onChange={(e) => setTitle(e.target.value)}

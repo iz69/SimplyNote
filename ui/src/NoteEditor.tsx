@@ -83,8 +83,9 @@ export default function NoteEditor({ value, onChange, disabled }: Props) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col px-4 py-3">
-      <div className="flex gap-1 px-1 pb-1">
+    <div className="group relative flex min-h-0 flex-1 flex-col px-4 py-3">
+      <div className="absolute top-3 right-8 flex gap-1 rounded-lg bg-white/75 p-0.5 text-gray-700 shadow-sm
+                      opacity-50 transition-opacity hover:opacity-100 group-focus-within:opacity-100">
         {([
           { button: "checkbox", label: t("actions.checkbox"), Icon: SquareCheck },
           { button: "bullet", label: t("actions.bulletList"), Icon: List },
@@ -99,7 +100,7 @@ export default function NoteEditor({ value, onChange, disabled }: Props) {
               if (e.button === 0 && document.activeElement === editorRef.current) e.preventDefault();
             }}
             onClick={() => handleListButton(button)}
-            className="rounded p-1.5 text-gray-700 hover:bg-gray-100 disabled:opacity-40"
+            className="rounded p-1.5 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-40"
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
           </button>
